@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">声音分轨强开</string>
+    <string name="xposed_description">强开 OPPO 声音分轨，可自定义任意应用，添加后自动申请作用域。打开不自动分离，拖滑条才生效。</string>
+</resources>
