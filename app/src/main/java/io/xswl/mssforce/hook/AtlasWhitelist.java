@@ -187,16 +187,34 @@ final class AtlasWhitelist {
             List<String> pkgs = Config.packages();
             StringBuilder add = new StringBuilder();
             StringBuilder names = new StringBuilder();
+            StringBuilder was = new StringBuilder();
             for (String pkg : pkgs) {
                 if (block.contains("<name>" + pkg + "</name>")) {
-                    continue; // 系统名单里本来就有
+                    // 系统名单里本来就有。attribute 是位组合：1 国内版启用、2 海外版启用、16 视频类
+                    // （国内音乐 3、国内视频 17、海外应用 2）。缺了 1 的在国行系统上不生效，只补上这一位。
+                    String cur = getAttribute(base, pkg);
+                    int v;
+                    try {
+                        v = Integer.parseInt(cur == null ? "" : cur.trim());
+                    } catch (NumberFormatException e) {
+                        continue;
+                    }
+                    if ((v & 1) != 0) {
+                        continue;
+                    }
+                    String[] old = new String[1];
+                    base = setAttribute(base, pkg, String.valueOf(v | 1), old);
+                    was.append("    <!-- mssforce:was ").append(pkg).append('=').append(old[0]).append(" -->\n");
+                    names.append(' ').append(pkg).append('(').append(old[0]).append("->").append(v | 1).append(')');
+                    continue;
                 }
                 add.append("        <name>").append(pkg).append("</name>\n")
                         .append("        <attribute>").append(PkgList.WHITELIST_ATTRIBUTE).append("</attribute>\n");
                 names.append(' ').append(pkg);
             }
-            if (add.length() > 0) {
-                String region = LEAD + (created ? BEGIN_CREATED : BEGIN) + "\n" + add + "    " + END;
+            if (add.length() > 0 || was.length() > 0) {
+                b = base.indexOf(CLOSE, a);
+                String region = LEAD + (created ? BEGIN_CREATED : BEGIN) + "\n" + add + was + "    " + END;
                 // 多行文件插在 </mss-whitelist> 上一行的行尾，缩进整齐；单行内容直接插在标签前
                 int lineStart = base.lastIndexOf('\n', b);
                 boolean ownLine = lineStart >= a && base.substring(lineStart + 1, b).trim().isEmpty();
@@ -236,9 +254,63 @@ final class AtlasWhitelist {
         return out;
     }
 
+    private static final Pattern WAS = Pattern.compile("<!-- mssforce:was ([A-Za-z0-9_.]+)=([^ ]*) -->");
+
+    /** 去掉模块加的区块，并把被改过的系统条目的 attribute 还原成原值。 */
     static String stripRegion(String xml) {
         Matcher m = REGION.matcher(xml);
-        return m.find() ? m.replaceAll("") : xml;
+        if (!m.find()) {
+            return xml;
+        }
+        java.util.LinkedHashMap<String, String> was = new java.util.LinkedHashMap<>();
+        m.reset();
+        while (m.find()) {
+            Matcher w = WAS.matcher(m.group());
+            while (w.find()) {
+                was.put(w.group(1), w.group(2));
+            }
+        }
+        String out = m.replaceAll("");
+        for (java.util.Map.Entry<String, String> e : was.entrySet()) {
+            out = setAttribute(out, e.getKey(), e.getValue(), null);
+        }
+        return out;
+    }
+
+    /** mss-whitelist 里某个包现有的 attribute 原文；不在名单里返回 null。 */
+    static String getAttribute(String xml, String pkg) {
+        Matcher m = entryMatcher(xml, pkg);
+        return m != null && m.find() ? m.group(2) : null;
+    }
+
+    /** 只替换 mss-whitelist 块里该包 attribute 的值本身，其它字符一个不动。 */
+    static String setAttribute(String xml, String pkg, String value, String[] oldOut) {
+        int a = xml.indexOf(OPEN);
+        int b = a < 0 ? -1 : xml.indexOf(CLOSE, a);
+        if (a < 0 || b < 0) {
+            return xml;
+        }
+        Matcher m = Pattern.compile("(<name>" + Pattern.quote(pkg) + "</name>\\s*<attribute>)([^<]*)(</attribute>)")
+                .matcher(xml);
+        m.region(a, b);
+        if (!m.find()) {
+            return xml;
+        }
+        if (oldOut != null) {
+            oldOut[0] = m.group(2);
+        }
+        return xml.substring(0, m.start(2)) + value + xml.substring(m.end(2));
+    }
+
+    private static Matcher entryMatcher(String xml, String pkg) {
+        int a = xml.indexOf(OPEN);
+        int b = a < 0 ? -1 : xml.indexOf(CLOSE, a);
+        if (a < 0 || b < 0) {
+            return null;
+        }
+        Matcher m = Pattern.compile("(<name>" + Pattern.quote(pkg) + "</name>\\s*<attribute>)([^<]*)(</attribute>)").matcher(xml);
+        m.region(a, b);
+        return m;
     }
 
     private static String read(File f) throws Exception {

@@ -62,6 +62,8 @@ ColorOS 在多媒体名单 `Multimedia_Daemon_List.xml` 的 `<mss-whitelist>` �
   加载线上名单后把文件设为全局可读，并用 `rom_update=true` 让原生音频服务重新读取
 - 模块在 Atlas 进程里改写线上名单（没有就以 system_ext 的为底创建），在 `<mss-whitelist>` 末尾加上强开的应用，
   然后同样发出 `rom_update=true`；系统下发新名单（RUS）时，写盘前也会补上
+- attribute 按位组合：`1` 国内版启用、`2` 海外版启用、`16` 视频类（国内音乐应用是 3、国内视频是 17、Spotify / Apple Music 等海外应用是 2）。
+  新加入的应用用 3；已经在系统名单里但缺少 `1` 的（比如 Apple Music 的 2），只给它补上这一位，原值记录下来，撤回时改回去
 - 加入的条目包在 `<!-- mssforce:begin -->` 和 `<!-- mssforce:end -->` 之间，删掉应用或切回另一种方式时精确撤回，
   系统原有内容一个字节都不动；线上名单是模块创建的，撤回时直接删除
 

@@ -23,8 +23,8 @@ android {
         applicationId = "io.xswl.mssforce"
         minSdk = 31
         targetSdk = 36
-        versionCode = 26
-        versionName = "2.4.0"
+        versionCode = 27
+        versionName = "2.4.1"
     }
 
     signingConfigs {
