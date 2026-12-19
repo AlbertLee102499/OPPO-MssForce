@@ -95,7 +95,11 @@ final class AtlasWhitelist {
         try {
             Class<?> h = X.findClass("com.oplus.atlas.OplusAtlasListHelper", cl);
             for (Constructor<?> c : h.getDeclaredConstructors()) {
-                X.after(c, p -> EXEC.schedule(AtlasWhitelist::apply, 3, TimeUnit.SECONDS));
+                X.after(c, p -> {
+                    EXEC.schedule(AtlasWhitelist::apply, 3, TimeUnit.SECONDS);
+                    // 开机早期配置可能还没就绪，稍后再核对一次（幂等）
+                    EXEC.schedule(AtlasWhitelist::apply, 30, TimeUnit.SECONDS);
+                });
             }
             L.i("whitelist: hooked OplusAtlasListHelper constructor");
         } catch (Throwable t) {
@@ -110,9 +114,20 @@ final class AtlasWhitelist {
             File data = new File(DATA);
             String current = data.exists() ? read(data) : null;
             boolean changedFile = false;
+            File sysFile = new File(SYSTEM);
+            long sysVersion = sysFile.exists() ? version(read(sysFile)) : -1;
             if (current != null) {
                 boolean created = current.contains(BEGIN_CREATED);
+                L.i("whitelist: online list v" + version(current) + (created ? " (created by module)" : "")
+                        + (current.contains("mssforce:begin") ? " has entries" : " no entries")
+                        + ", system v" + sysVersion + ", impl=" + Config.impl());
                 String out = rewrite(current, want, created);
+                if (want && created) {
+                    String bumped = ensureNewerThanSystem(out == null ? current : out, sysVersion);
+                    if (!bumped.equals(out == null ? current : out)) {
+                        out = bumped;
+                    }
+                }
                 if (out == null) {
                     L.i("whitelist: online list already up to date");
                 } else if (!want && created) {
@@ -127,13 +142,14 @@ final class AtlasWhitelist {
                     L.i("whitelist: online list " + (want ? "updated" : "cleaned"));
                 }
             } else if (want) {
-                File sys = new File(SYSTEM);
+                File sys = sysFile;
                 if (!sys.exists()) {
                     L.i("whitelist: no " + SYSTEM + ", nothing to do");
                     return;
                 }
                 String out = rewrite(read(sys), true, true);
                 if (out != null) {
+                    out = ensureNewerThanSystem(out, sysVersion);
                     File dir = data.getParentFile();
                     if (dir != null && !dir.exists() && !dir.mkdirs()) {
                         L.i("whitelist: cannot create " + dir);
@@ -190,6 +206,34 @@ final class AtlasWhitelist {
             }
         }
         return out.equals(xml) ? null : out;
+    }
+
+    private static final Pattern VERSION = Pattern.compile("<version>\\s*(\\d+)\\s*</version>");
+
+    static long version(String xml) {
+        if (xml == null) {
+            return -1;
+        }
+        Matcher m = VERSION.matcher(xml);
+        return m.find() ? Long.parseLong(m.group(1)) : -1;
+    }
+
+    /**
+     * 模块创建的线上名单，版本号要比 system_ext 的大：原生服务开机时很可能只在线上名单更新时才用它，
+     * 版本打平就退回系统自带名单，加进去的应用就丢了。只改模块自己创建的文件，撤回时整份删除。
+     */
+    static String ensureNewerThanSystem(String xml, long sysVersion) {
+        long v = version(xml);
+        if (sysVersion < 0 || v < 0 || v > sysVersion) {
+            return xml;
+        }
+        Matcher m = VERSION.matcher(xml);
+        if (!m.find()) {
+            return xml;
+        }
+        String out = xml.substring(0, m.start(1)) + (sysVersion + 1) + xml.substring(m.end(1));
+        L.i("whitelist: online list version " + v + " -> " + (sysVersion + 1) + " (system " + sysVersion + ")");
+        return out;
     }
 
     static String stripRegion(String xml) {
