@@ -53,6 +53,7 @@ public final class ModuleMain extends XposedModule {
         try {
             L.i("hook server pkg=system proc=" + processName);
             ServerHook.installSystemServer(param.getClassLoader());
+            SessionWatcher.start();
         } catch (Throwable t) {
             L.e("onSystemServerStarting", t);
         }

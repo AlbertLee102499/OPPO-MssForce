@@ -66,9 +66,17 @@ final class ServerHook {
         try {
             Class<?> cls = X.findClass("oplus.spservice.ISpecailizerPLService$Stub$Proxy", cl);
             X.hookAll(cls, "getMssEnable", p -> {
-                if (ForceList.argsContainForced(p.args)) {
+                if (!ForceList.argsContainForced(p.args)) {
+                    return;
+                }
+                if (autoMode()) {
+                    // 旧版行为：一律回答已开启
                     p.setResult(Boolean.TRUE);
                     L.i("proxy getMssEnable true " + p.args[0]);
+                } else {
+                    // 如实回答：查借用应用的真实开关状态
+                    rewriteForcedArgs(p.args);
+                    L.i("proxy getMssEnable asks donor state for " + p.args[0]);
                 }
             }, null);
             X.hookAll(cls, "setMssEnable", p -> {
@@ -334,8 +342,16 @@ final class ServerHook {
                         if (lower.startsWith("get") && !lower.contains("mss")) {
                             L.i("leave query alone " + id);
                         } else {
+                            final boolean stateQuery = isStateQuery(lower);
                             X.before(m, p -> {
-                                if (ForceList.argsContainForced(p.args)) {
+                                if (!ForceList.argsContainForced(p.args)) {
+                                    return;
+                                }
+                                if (stateQuery && !autoMode()) {
+                                    // "开没开"类的查询不再谎报，改成查借用应用的真实状态
+                                    rewriteForcedArgs(p.args);
+                                    L.i("state query " + id + " -> donor");
+                                } else {
                                     p.setResult(Boolean.TRUE);
                                     L.i("force true " + id + " args=" + argBrief(p.args));
                                 }
@@ -354,6 +370,28 @@ final class ServerHook {
                 }
             }
             cls = cls.getSuperclass();
+        }
+    }
+
+    private static boolean autoMode() {
+        return io.xswl.mssforce.PkgList.MODE_AUTO.equals(Config.mode());
+    }
+
+    /** 方法名像是在问"当前是否开启"，而不是"是否支持/允许"。 */
+    private static boolean isStateQuery(String lowerName) {
+        if (lowerName.contains("support") || lowerName.contains("allow") || lowerName.contains("white")
+                || lowerName.contains("permit") || lowerName.contains("avail")) {
+            return false;
+        }
+        return lowerName.contains("enable") || lowerName.contains("open") || lowerName.contains("state")
+                || lowerName.contains("status") || lowerName.contains("ison") || lowerName.contains("active");
+    }
+
+    private static void rewriteForcedArgs(Object[] args) {
+        for (int i = 0; i < args.length; i++) {
+            if (args[i] instanceof String && ForceList.isForced((String) args[i])) {
+                args[i] = ForceList.DONOR;
+            }
         }
     }
 

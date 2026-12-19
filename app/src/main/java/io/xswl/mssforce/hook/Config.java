@@ -19,6 +19,7 @@ final class Config {
     private static volatile List<String> cache;
     private static volatile String cacheRaw;
     private static volatile boolean unavailable;
+    private static volatile String mode = PkgList.MODE_ASK;
     private static SharedPreferences prefs;
     private static SharedPreferences.OnSharedPreferenceChangeListener listener;
 
@@ -70,7 +71,7 @@ final class Config {
                 } else {
                     prefs = m.getRemotePreferences(PkgList.GROUP);
                     listener = (p, key) -> {
-                        if (key == null || PkgList.KEY.equals(key)) {
+                        if (key == null || PkgList.KEY.equals(key) || PkgList.KEY_MODE.equals(key)) {
                             reload();
                         }
                     };
@@ -84,9 +85,24 @@ final class Config {
         reload();
     }
 
+    /** ask / auto / manual，见 PkgList。读不到配置时按 ask 处理。 */
+    static String mode() {
+        packages();
+        return mode;
+    }
+
     private static synchronized void reload() {
         String raw = null;
         if (prefs != null) {
+            try {
+                String m = PkgList.normalizeMode(prefs.getString(PkgList.KEY_MODE, PkgList.MODE_ASK));
+                if (!m.equals(mode)) {
+                    mode = m;
+                    L.i("mode -> " + m);
+                }
+            } catch (Throwable t) {
+                L.e("read mode", t);
+            }
             try {
                 raw = prefs.contains(PkgList.KEY) ? prefs.getString(PkgList.KEY, PkgList.DEFAULT) : PkgList.DEFAULT;
             } catch (Throwable t) {

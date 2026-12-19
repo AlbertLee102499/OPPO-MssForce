@@ -51,6 +51,9 @@ object Repo : XposedServiceHelper.OnServiceListener {
     private val _pending = MutableStateFlow<Set<String>>(emptySet())
     val pending: StateFlow<Set<String>> = _pending
 
+    private val _mode = MutableStateFlow(PkgList.MODE_ASK)
+    val mode: StateFlow<String> = _mode
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages
 
@@ -58,6 +61,7 @@ object Repo : XposedServiceHelper.OnServiceListener {
         app = application
         migrateLegacy()
         _packages.value = PkgList.parse(local().getString(PkgList.KEY, null))
+        _mode.value = PkgList.normalizeMode(local().getString(PkgList.KEY_MODE, null))
         XposedServiceHelper.registerListener(this)
     }
 
@@ -92,6 +96,13 @@ object Repo : XposedServiceHelper.OnServiceListener {
                     local().edit().putString(PkgList.KEY, PkgList.join(list)).apply()
                 } else {
                     remote.edit().putString(PkgList.KEY, PkgList.join(_packages.value)).apply()
+                }
+                if (remote.contains(PkgList.KEY_MODE)) {
+                    val m = PkgList.normalizeMode(remote.getString(PkgList.KEY_MODE, null))
+                    _mode.value = m
+                    local().edit().putString(PkgList.KEY_MODE, m).apply()
+                } else {
+                    remote.edit().putString(PkgList.KEY_MODE, _mode.value).apply()
                 }
                 refreshScopeNow()
             } catch (t: Throwable) {
@@ -168,6 +179,25 @@ object Repo : XposedServiceHelper.OnServiceListener {
         io.launch {
             try {
                 s.getRemotePreferences(PkgList.GROUP).edit().putString(PkgList.KEY, raw).apply()
+            } catch (t: Throwable) {
+                say("同步到 LSPosed 失败：${t.message}")
+            }
+        }
+    }
+
+    fun setMode(m: String) {
+        val v = PkgList.normalizeMode(m)
+        if (v == _mode.value) return
+        _mode.value = v
+        local().edit().putString(PkgList.KEY_MODE, v).apply()
+        val s = service
+        if (s == null) {
+            say("未连接 LSPosed，设置只存在本地，启用模块后会自动同步")
+            return
+        }
+        io.launch {
+            try {
+                s.getRemotePreferences(PkgList.GROUP).edit().putString(PkgList.KEY_MODE, v).apply()
             } catch (t: Throwable) {
                 say("同步到 LSPosed 失败：${t.message}")
             }

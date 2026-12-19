@@ -93,6 +93,7 @@ fun HomeScreen(bg: LayerBackdrop, onPick: () -> Unit, onInput: () -> Unit) {
                     }
                 }
             }
+            item { ModeCard(bg) }
             item { TipsCard(bg) }
             item { SettingsCard(bg) }
             item {
@@ -245,6 +246,55 @@ fun AppIcon(pkg: String, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
+private fun ModeCard(bg: Backdrop) {
+    val p = LocalPalette.current
+    val mode by Repo.mode.collectAsState()
+    val options = listOf(
+        Triple(io.xswl.mssforce.PkgList.MODE_ASK, "每次询问", "开始播放时先关闭分轨，弹通知让你选是否开启"),
+        Triple(io.xswl.mssforce.PkgList.MODE_MANUAL, "不提示，手动开启", "开始播放时关闭分轨，在分轨面板拖动滑条才开启"),
+        Triple(io.xswl.mssforce.PkgList.MODE_AUTO, "旧版行为", "不做任何拦截；系统会认为分轨一直开着，可能每次自动开启"),
+    )
+    GlassCard(bg, lens = false) {
+        Column(Modifier.padding(top = 18.dp, bottom = 6.dp)) {
+            T("打开强开的应用时", Modifier.padding(horizontal = 20.dp), size = 15.sp, weight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            options.forEachIndexed { i, (key, title, desc) ->
+                if (i > 0) Hairline()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { Repo.setMode(key) }
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        T(title, size = 15.sp, weight = FontWeight.Medium)
+                        Spacer(Modifier.height(2.dp))
+                        T(desc, size = 12.sp, color = p.textDim, lineHeight = 17.sp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    RadioDot(mode == key)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioDot(on: Boolean) {
+    val p = LocalPalette.current
+    Box(
+        Modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(if (on) p.accent else p.hairline),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
+    }
+}
+
+@Composable
 private fun TipsCard(bg: Backdrop) {
     val p = LocalPalette.current
     GlassCard(bg, lens = false) {
@@ -253,7 +303,7 @@ private fun TipsCard(bg: Backdrop) {
             val lines = listOf(
                 "添加应用后会自动向 LSPosed 申请作用域，在 LSPosed 的通知里点允许",
                 "强行停止该应用后重新打开",
-                "播放时打开声音分轨面板，拖动滑条才会开始分离",
+                "开始播放时会弹通知询问是否开启分轨；也可以在分轨面板拖动滑条开启",
             )
             lines.forEachIndexed { i, s ->
                 Row {

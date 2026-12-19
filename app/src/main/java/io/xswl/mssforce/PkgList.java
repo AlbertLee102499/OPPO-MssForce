@@ -15,6 +15,26 @@ public final class PkgList {
     /** RemotePreferences 分组与键名。 */
     public static final String GROUP = "mss";
     public static final String KEY = "packages";
+    /** 打开强开应用时的行为。 */
+    public static final String KEY_MODE = "mode";
+    /** 开始播放时先关闭分轨，弹通知询问（默认）。 */
+    public static final String MODE_ASK = "ask";
+    /** 旧版行为：系统查询一律回答已开启。 */
+    public static final String MODE_AUTO = "auto";
+    /** 不提示，只有拖动分轨面板的滑条才开启。 */
+    public static final String MODE_MANUAL = "manual";
+
+    /** 系统进程发给智能媒体控制的"强开应用开始播放"广播。 */
+    public static final String ACTION_SESSION = "io.xswl.mssforce.SESSION";
+    /** 通知按钮回传的选择。 */
+    public static final String ACTION_CHOICE = "io.xswl.mssforce.CHOICE";
+
+    public static String normalizeMode(String m) {
+        if (MODE_AUTO.equals(m) || MODE_MANUAL.equals(m)) {
+            return m;
+        }
+        return MODE_ASK;
+    }
 
     private PkgList() {
     }

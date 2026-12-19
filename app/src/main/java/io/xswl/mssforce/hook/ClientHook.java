@@ -16,6 +16,8 @@ final class ClientHook {
 
     static void install(ClassLoader cl) {
         hookPanelClient(cl);
+        ClientSession.enableMethod = enableMethod;
+        ClientSession.install(cl);
         hookPrepare(cl);
         hookSpatializerGate(cl);
         hookSupportToast(cl);
@@ -72,11 +74,26 @@ final class ClientHook {
                         L.i("panel query true " + m.getName() + " " + orig);
                         return;
                     }
-                    if (setEnable && forced && isTrue(p.args[1]) && calledFrom("d2.g", "b")) {
-                        p.args[1] = Boolean.FALSE;
-                        L.i("skip auto enable on prepare pkg=" + orig);
+                    if (p.thisObject != null) {
+                        ClientSession.lastInstance = p.thisObject;
+                    }
+                    if (setEnable && forced && isTrue(p.args[1])) {
+                        boolean slider = calledFrom("S0.b", "b");
+                        if (io.xswl.mssforce.PkgList.MODE_AUTO.equals(Config.mode())) {
+                            // 旧版行为：只拦面板打开时的自动开启
+                            if (calledFrom("d2.g", "b")) {
+                                p.args[1] = Boolean.FALSE;
+                                L.i("skip auto enable on prepare pkg=" + orig);
+                            }
+                        } else if (slider) {
+                            ClientSession.consentFromSlider(orig);
+                        } else if (!ClientSession.hasConsent(orig)) {
+                            p.args[1] = Boolean.FALSE;
+                            L.i("blocked automatic enable for " + orig + " (not chosen by user)");
+                        }
                     }
                     if (setGain && forced && calledFrom("S0.b", "b") && enableMethod != null) {
+                        ClientSession.consentFromSlider(orig);
                         try {
                             enableMethod.invoke(p.thisObject, p.args[0], Boolean.TRUE);
                             L.i("manual slider enables " + orig);
