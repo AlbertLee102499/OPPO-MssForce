@@ -33,8 +33,9 @@ public final class PkgList {
     /** 写进白名单时用的 attribute，和手动改文件验证过的值一致。 */
     public static final String WHITELIST_ATTRIBUTE = "3";
 
+    /** 默认（没设置过）用白名单方式；只有明确选过 donor 才用借用方式。 */
     public static String normalizeImpl(String m) {
-        return IMPL_WHITELIST.equals(m) ? IMPL_WHITELIST : IMPL_DONOR;
+        return IMPL_DONOR.equals(m) ? IMPL_DONOR : IMPL_WHITELIST;
     }
 
     /** 系统进程发给智能媒体控制的"强开应用开始播放"广播。 */

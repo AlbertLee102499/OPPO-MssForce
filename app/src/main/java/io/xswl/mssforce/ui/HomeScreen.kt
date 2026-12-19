@@ -339,7 +339,12 @@ private fun TipsCard(bg: Backdrop) {
     GlassCard(bg, lens = false) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             T("使用方法", size = 15.sp, weight = FontWeight.SemiBold)
-            val lines = listOf(
+            val impl by Repo.impl.collectAsState()
+            val lines = if (impl == io.xswl.mssforce.PkgList.IMPL_WHITELIST) listOf(
+                "添加应用后会自动向 LSPosed 申请作用域，在 LSPosed 的通知里点允许",
+                "强行停止该应用后重新打开，增删应用不用重启手机",
+                "播放时用系统自带的声音分轨入口开启；退出应用后系统会自动关闭",
+            ) else listOf(
                 "添加应用后会自动向 LSPosed 申请作用域，在 LSPosed 的通知里点允许",
                 "强行停止该应用后重新打开",
                 "开始播放时会弹通知询问是否开启分轨；也可以在分轨面板拖动滑条开启",

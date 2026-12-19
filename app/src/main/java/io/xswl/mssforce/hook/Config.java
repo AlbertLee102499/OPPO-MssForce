@@ -20,7 +20,7 @@ final class Config {
     private static volatile String cacheRaw;
     private static volatile boolean unavailable;
     private static volatile String mode = PkgList.MODE_ASK;
-    private static volatile String impl = PkgList.IMPL_DONOR;
+    private static volatile String impl = PkgList.IMPL_WHITELIST;
     private static boolean loadedOnce;
     private static SharedPreferences prefs;
     private static final java.util.concurrent.CopyOnWriteArrayList<Runnable> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -135,7 +135,7 @@ final class Config {
         String raw = null;
         if (prefs != null) {
             try {
-                String i = PkgList.normalizeImpl(prefs.getString(PkgList.KEY_IMPL, PkgList.IMPL_DONOR));
+                String i = PkgList.normalizeImpl(prefs.getString(PkgList.KEY_IMPL, null));
                 if (!i.equals(impl)) {
                     impl = i;
                     changed = true;

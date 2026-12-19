@@ -54,7 +54,7 @@ object Repo : XposedServiceHelper.OnServiceListener {
     private val _mode = MutableStateFlow(PkgList.MODE_ASK)
     val mode: StateFlow<String> = _mode
 
-    private val _impl = MutableStateFlow(PkgList.IMPL_DONOR)
+    private val _impl = MutableStateFlow(PkgList.IMPL_WHITELIST)
     val impl: StateFlow<String> = _impl
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
