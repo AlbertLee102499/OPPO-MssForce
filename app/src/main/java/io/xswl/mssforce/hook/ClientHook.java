@@ -142,6 +142,10 @@ final class ClientHook {
                 return;
             }
             X.after(prepare, p -> {
+                if (Config.whitelistImpl()) {
+                    // 白名单方式走系统原生逻辑，不强行打开面板
+                    return;
+                }
                 L.i("prepare -> " + p.getResult());
                 if (Boolean.FALSE.equals(p.getResult())) {
                     p.setResult(Boolean.TRUE);
@@ -159,6 +163,9 @@ final class ClientHook {
         try {
             Method m = X.findMethod("android.os.Parcel", cl, "readString");
             X.after(m, p -> {
+                if (Config.whitelistImpl()) {
+                    return; // 白名单方式保留系统对空间音频冲突的判断
+                }
                 Object r = p.getResult();
                 if (!(r instanceof String)) {
                     return;
@@ -184,6 +191,11 @@ final class ClientHook {
         try {
             Method m = X.findMethod("d2.e", cl, "run");
             X.before(m, p -> {
+                if (Config.whitelistImpl()) {
+                    // 白名单方式下让系统的提示正常弹出，用户能看到被拒绝的原因
+                    L.i("panel toast state=" + readOnlyInt(p.thisObject) + " (shown, whitelist impl)");
+                    return;
+                }
                 int state = readOnlyInt(p.thisObject);
                 if (state == 1 || state == 3) {
                     L.i("swallow unsupported toast state=" + state);
