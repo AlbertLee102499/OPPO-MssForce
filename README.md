@@ -84,7 +84,14 @@ ColorOS 在多媒体名单 `Multimedia_Daemon_List.xml` 的 `<mss-whitelist>` �
 - `session start`、`prompt posted`、`blocked automatic enable`：借用方式下开始播放时的询问流程；看到 `prompt skipped` 表示智能媒体控制的通知被关了
 - `whitelist:`：白名单方式下线上名单的改写、`rom_update=true` 和 uidmap 重推
 
-分轨面板的类名（`V2.a`、`d2.g` 等）是混淆过的，系统更新后可能失效。
+白名单方式下分轨被拒绝（`SERVER REJECTED`），而应用确实在名单里时，多半是系统本身的限制：
+
+- 同一时间只有一个应用能使用声音分轨，先关掉前一个应用的分轨或退出它
+- 声音分轨和空间音频互斥，蓝牙耳机开着空间音频时会被拒绝
+
+白名单方式下系统会弹出自己的提示说明原因，模块不会拦截。
+
+分轨面板的类名（`V2.a`、`d2.g` 等）是混淆过的，系统更新后可能失效（只影响借用方式）。
 
 ## 编译
 
