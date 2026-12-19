@@ -21,7 +21,9 @@ final class Config {
     private static volatile boolean unavailable;
     private static volatile String mode = PkgList.MODE_ASK;
     private static volatile String impl = PkgList.IMPL_DONOR;
+    private static boolean loadedOnce;
     private static SharedPreferences prefs;
+    private static final java.util.concurrent.CopyOnWriteArrayList<Runnable> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static SharedPreferences.OnSharedPreferenceChangeListener listener;
 
     private Config() {
@@ -92,6 +94,21 @@ final class Config {
         return mode;
     }
 
+    /** 列表或实现方式变化时回调（在 binder 线程上，回调里别做耗时操作）。 */
+    static void addListener(Runnable r) {
+        LISTENERS.add(r);
+    }
+
+    private static void fire() {
+        for (Runnable r : LISTENERS) {
+            try {
+                r.run();
+            } catch (Throwable t) {
+                L.e("config listener", t);
+            }
+        }
+    }
+
     /** donor / whitelist，见 PkgList。 */
     static String impl() {
         packages();
@@ -102,13 +119,26 @@ final class Config {
         return PkgList.IMPL_WHITELIST.equals(impl());
     }
 
-    private static synchronized void reload() {
+    private static void reload() {
+        boolean changed;
+        synchronized (Config.class) {
+            changed = reloadLocked();
+        }
+        if (changed) {
+            fire();
+        }
+    }
+
+    /** 返回列表或实现方式是否有变化。 */
+    private static boolean reloadLocked() {
+        boolean changed = false;
         String raw = null;
         if (prefs != null) {
             try {
                 String i = PkgList.normalizeImpl(prefs.getString(PkgList.KEY_IMPL, PkgList.IMPL_DONOR));
                 if (!i.equals(impl)) {
                     impl = i;
+                    changed = true;
                     L.i("impl -> " + i);
                 }
             } catch (Throwable t) {
@@ -135,12 +165,17 @@ final class Config {
                 cacheRaw = PkgList.DEFAULT;
                 L.i("package list (DEFAULT, remote prefs unavailable): " + PkgList.DEFAULT.replace('\n', ' '));
             }
-            return;
+            return changed;
         }
         if (cache == null || !raw.equals(cacheRaw)) {
+            changed = changed || cache != null;
             cache = Collections.unmodifiableList(PkgList.parse(raw));
             cacheRaw = raw;
             L.i("package list (remote): " + (raw.length() == 0 ? "(empty)" : raw.replace('\n', ' ')));
         }
+        // 第一次加载不算"变化"
+        boolean first = !loadedOnce;
+        loadedOnce = true;
+        return changed && !first;
     }
 }

@@ -48,9 +48,8 @@ final class ServerHook {
         if (p.contains("persist.multimedia")) {
             EffectHook.watch();
         }
-        if (p.contains("atlas") || p.contains("multimedia") || k.contains("atlas")) {
-            listenForPackages(cl);
-        }
+        // 列表变化后的 uidmap 重推由 AtlasWhitelist 通过配置回调完成
+        // （17.0.1 的 Atlas 没有 ListHelperInterface.updateUidMapToAudioServer，旧的轮询一直在报错）
     }
 
     private static boolean hookedOnce(String key) {
@@ -94,44 +93,6 @@ final class ServerHook {
         } catch (Throwable t) {
             L.i("no Specailizer proxy: " + t.getClass().getSimpleName());
         }
-    }
-
-    /** atlas 进程：列表变化后让它把 uid 映射重新推给 audioserver。 */
-    private static void listenForPackages(final ClassLoader cl) {
-        if (hookedOnce("uidmap-" + System.identityHashCode(cl))) {
-            return;
-        }
-        Thread t = new Thread(new Runnable() {
-            private String last = "";
-
-            @Override
-            public void run() {
-                while (true) {
-                    try {
-                        Thread.sleep(1000L);
-                        Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
-                        if (app == null) {
-                            continue;
-                        }
-                        String now = io.xswl.mssforce.PkgList.join(Config.packages());
-                        if (!now.equals(last)) {
-                            last = now;
-                            X.callStatic(X.findClass("com.oplus.atlas.OplusAtlasInterface$ListHelperInterface", cl), "updateUidMapToAudioServer");
-                            L.i("repush uidmap " + now.replace('\n', ' '));
-                        }
-                    } catch (Throwable th) {
-                        L.i("repush " + th.getClass().getSimpleName() + " " + th.getMessage());
-                        try {
-                            Thread.sleep(10000L);
-                        } catch (InterruptedException ignored) {
-                            return;
-                        }
-                    }
-                }
-            }
-        }, "mss-uidmap");
-        t.setDaemon(true);
-        t.start();
     }
 
     private static void hookAddService(ClassLoader cl) {

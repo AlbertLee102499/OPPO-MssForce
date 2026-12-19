@@ -285,10 +285,10 @@ private fun ImplCard(bg: Backdrop) {
     ChoiceCard(
         bg,
         title = "实现方式",
-        note = "切换后重启手机生效",
+        note = "切换后重新打开对应应用即可，不用重启",
         options = listOf(
-            Triple(io.xswl.mssforce.PkgList.IMPL_DONOR, "借用哔哩哔哩", "把强开的应用伪装成白名单里的哔哩哔哩，改动列表即时生效；所有强开应用共用一个分轨开关"),
-            Triple(io.xswl.mssforce.PkgList.IMPL_WHITELIST, "写入系统白名单（实验）", "读取多媒体名单时把应用加进 mss-whitelist，走系统原生逻辑，每个应用独立开关；改动列表后需重启"),
+            Triple(io.xswl.mssforce.PkgList.IMPL_WHITELIST, "写入系统白名单（推荐）", "把应用写进系统多媒体名单的分轨白名单，由系统原生处理：每个应用独立开关，退出应用后自动关闭"),
+            Triple(io.xswl.mssforce.PkgList.IMPL_DONOR, "借用哔哩哔哩", "把强开的应用伪装成白名单里的哔哩哔哩；所有强开应用共用一个分轨开关，白名单方式不生效时再用"),
         ),
         selected = impl,
         onSelect = { Repo.setImpl(it) },

@@ -187,9 +187,6 @@ object Repo : XposedServiceHelper.OnServiceListener {
             say("未连接 LSPosed，列表只存在本地，启用模块后会自动同步")
             return
         }
-        if (_impl.value == PkgList.IMPL_WHITELIST) {
-            say("白名单方式：修改列表后重启手机生效")
-        }
         io.launch {
             try {
                 s.getRemotePreferences(PkgList.GROUP).edit().putString(PkgList.KEY, raw).apply()
@@ -212,7 +209,7 @@ object Repo : XposedServiceHelper.OnServiceListener {
         io.launch {
             try {
                 s.getRemotePreferences(PkgList.GROUP).edit().putString(PkgList.KEY_IMPL, v).apply()
-                say("已切换实现方式，重启手机后生效")
+                say(if (v == PkgList.IMPL_WHITELIST) "已切换到系统白名单，重新打开应用后生效" else "已切换到借用哔哩哔哩，重新打开应用后生效")
             } catch (t: Throwable) {
                 say("同步到 LSPosed 失败：${t.message}")
             }

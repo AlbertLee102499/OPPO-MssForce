@@ -19,6 +19,7 @@ import io.github.libxposed.api.XposedModule;
 public final class ModuleMain extends XposedModule {
     static final String CLIENT = "com.oplus.smartmediacontroller";
     static final String EFFECT = "com.oplus.audio.effectcenter";
+    static final String ATLAS = "com.oplus.atlas";
     /** 这些进程按系统组件处理，不装 PlayerHook。 */
     private static final Set<String> SYSTEM_TARGETS = new HashSet<>(Arrays.asList(
             "android", "system", CLIENT, EFFECT, "com.oplus.atlas"));
@@ -54,7 +55,6 @@ public final class ModuleMain extends XposedModule {
             L.i("hook server pkg=system proc=" + processName);
             ServerHook.installSystemServer(param.getClassLoader());
             SessionWatcher.start();
-            WhitelistInject.install("system_server");
         } catch (Throwable t) {
             L.e("onSystemServerStarting", t);
         }
@@ -98,19 +98,19 @@ public final class ModuleMain extends XposedModule {
         try {
             if (CLIENT.equals(pkg)) {
                 L.i("hook client " + processName);
-                WhitelistInject.install(processName);
                 ClientHook.install(cl);
                 return;
             }
             if (EFFECT.equals(pkg)) {
                 L.i("hook effect " + processName);
-                WhitelistInject.install(processName);
                 EffectHook.install(cl);
                 return;
             }
             if (ServerHook.shouldHook(pkg, processName)) {
                 L.i("hook server pkg=" + pkg + " proc=" + processName);
-                WhitelistInject.install(processName);
+                if (ATLAS.equals(pkg)) {
+                    AtlasWhitelist.install(cl);
+                }
                 ServerHook.install(pkg, processName, cl, param.getApplicationInfo());
                 return;
             }

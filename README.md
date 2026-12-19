@@ -12,7 +12,7 @@
 - 添加后自动向 LSPosed 申请作用域，移除时自动取消
 - 主页显示系统作用域是否齐全，缺少时可以一键申请
 - 打开强开的应用时可选三种行为：每次询问（默认）、不提示只在拖动滑条时开启、旧版行为
-- 两种实现方式：借用哔哩哔哩（默认），或写入系统白名单（实验，见下文）
+- 两种实现方式：写入系统白名单（推荐，见下文），或借用哔哩哔哩
 - 液态玻璃界面，跟随系统深色和浅色
 
 ## 要求
@@ -44,21 +44,30 @@
 所以在「每次询问」和「不提示」模式下，system_server 会监听播放状态：强开的应用在一个新进程里第一次开始播放时，
 智能媒体控制会先关掉分轨，再按模式询问；系统对「是否已开启」的查询也会如实回答，不再一律回答已开启。
 
-## 写入系统白名单（实验）
+## 写入系统白名单（推荐）
 
-ColorOS 在 `/system/system_ext/etc/Multimedia_Daemon_List.xml`（RUS 名单，Atlas 解析）的 `<mss-whitelist>` 里登记支持声音分轨的应用。
-手动往里加一段
+ColorOS 在多媒体名单 `Multimedia_Daemon_List.xml` 的 `<mss-whitelist>` 里登记支持声音分轨的应用，手动加上
 
 ```xml
 <name>包名</name>
 <attribute>3</attribute>
 ```
 
-就能让应用原生支持分轨。这个模式做的是同一件事，但不改系统文件：系统组件解析这份名单时，模块在 `<mss-whitelist>` 末尾补上强开列表里的应用。
-拦截的是平台 XML 解析器的输入（KXmlParser、ExpatReader），只认文档开头带 `Multimedia_Daemon_List` 的那份，其它 XML 原样放行。
+就能让应用原生支持分轨。这个模式由模块自动完成，依据 atlasService 17.0.1 的实现：
 
-这个模式下伪装相关的 Hook 全部停用，每个应用有独立的分轨开关，也就没有"一个开了全都开"的问题。
-名单在开机时解析，所以修改列表或切换实现方式后需要重启手机。日志里搜 `whitelist inject` 可以看到在哪些进程里补了哪些包。
+- Atlas（`com.oplus.atlas`，进程 `com.oplus.persist.multimedia`）依次加载 `/system_ext/etc/Multimedia_Daemon_List.xml`
+  和线上名单 `/data/oplus/multimedia/Multimedia_Daemon_Online_List.xml`；它自己不解析 `mss-whitelist`，
+  加载线上名单后把文件设为全局可读，并用 `rom_update=true` 让原生音频服务重新读取
+- 模块在 Atlas 进程里改写线上名单（没有就以 system_ext 的为底创建），在 `<mss-whitelist>` 末尾加上强开的应用，
+  然后同样发出 `rom_update=true`；系统下发新名单（RUS）时，写盘前也会补上
+- 加入的条目包在 `<!-- mssforce:begin -->` 和 `<!-- mssforce:end -->` 之间，删掉应用或切回另一种方式时精确撤回，
+  系统原有内容一个字节都不动；线上名单是模块创建的，撤回时直接删除
+
+这个模式下伪装相关的 Hook 全部停用，分轨完全走系统原生逻辑：每个应用有独立开关，应用退出后系统会自动关闭分轨
+（Atlas 的 `MssPanelHelper` 在进程结束时调用 `setMssEnable(包名, false)`），所以不会出现每次打开都自动开启。
+修改列表即时生效，重新打开对应应用即可。
+
+卸载模块前，建议先切回「借用哔哩哔哩」或清空列表，让模块撤回写入的条目。
 
 ## 排查问题
 
@@ -68,7 +77,8 @@ ColorOS 在 `/system/system_ext/etc/Multimedia_Daemon_List.xml`（RUS 名单，A
 - `package ready`：各进程被识别成什么
 - `repush uidmap`、`uidmap/mss donor`：uid 映射有没有重新推送、包名有没有被替换
 - `setMssEnable`：拖动滑条后服务端返回 accepted 还是 SERVER REJECTED
-- `session start`、`prompt posted`、`blocked automatic enable`：开始播放时的询问流程；看到 `prompt skipped` 表示智能媒体控制的通知被关了
+- `session start`、`prompt posted`、`blocked automatic enable`：借用方式下开始播放时的询问流程；看到 `prompt skipped` 表示智能媒体控制的通知被关了
+- `whitelist:`：白名单方式下线上名单的改写、`rom_update=true` 和 uidmap 重推
 
 分轨面板的类名（`V2.a`、`d2.g` 等）是混淆过的，系统更新后可能失效。
 
