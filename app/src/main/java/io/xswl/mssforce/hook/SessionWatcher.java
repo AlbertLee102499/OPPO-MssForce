@@ -91,7 +91,7 @@ final class SessionWatcher {
                 continue;
             }
             for (String pkg : pkgs) {
-                if (!Config.isForced(pkg)) {
+                if (!ForceList.isForced(pkg)) {
                     continue;
                 }
                 Integer prev;

@@ -33,7 +33,7 @@ final class PlayerHook {
         if (s == null && (s = currentPackage()) != null) {
             self = s;
         }
-        return s != null && Config.isForced(s);
+        return s != null && ForceList.isForced(s);
     }
 
     private static String currentPackage() {

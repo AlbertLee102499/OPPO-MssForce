@@ -24,6 +24,19 @@ public final class PkgList {
     /** 不提示，只有拖动分轨面板的滑条才开启。 */
     public static final String MODE_MANUAL = "manual";
 
+    /** 实现方式。 */
+    public static final String KEY_IMPL = "impl";
+    /** 伪装成白名单里的哔哩哔哩（1.x 起的做法）。 */
+    public static final String IMPL_DONOR = "donor";
+    /** 读取 Multimedia_Daemon_List.xml 时把应用写进 mss-whitelist，走系统原生逻辑。 */
+    public static final String IMPL_WHITELIST = "whitelist";
+    /** 写进白名单时用的 attribute，和手动改文件验证过的值一致。 */
+    public static final String WHITELIST_ATTRIBUTE = "3";
+
+    public static String normalizeImpl(String m) {
+        return IMPL_WHITELIST.equals(m) ? IMPL_WHITELIST : IMPL_DONOR;
+    }
+
     /** 系统进程发给智能媒体控制的"强开应用开始播放"广播。 */
     public static final String ACTION_SESSION = "io.xswl.mssforce.SESSION";
     /** 通知按钮回传的选择。 */

@@ -93,6 +93,7 @@ fun HomeScreen(bg: LayerBackdrop, onPick: () -> Unit, onInput: () -> Unit) {
                     }
                 }
             }
+            item { ImplCard(bg) }
             item { ModeCard(bg) }
             item { TipsCard(bg) }
             item { SettingsCard(bg) }
@@ -246,38 +247,76 @@ fun AppIcon(pkg: String, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun ModeCard(bg: Backdrop) {
+private fun ChoiceCard(bg: Backdrop, title: String, note: String?, options: List<Triple<String, String, String>>, selected: String, onSelect: (String) -> Unit) {
     val p = LocalPalette.current
-    val mode by Repo.mode.collectAsState()
-    val options = listOf(
-        Triple(io.xswl.mssforce.PkgList.MODE_ASK, "每次询问", "开始播放时先关闭分轨，弹通知让你选是否开启"),
-        Triple(io.xswl.mssforce.PkgList.MODE_MANUAL, "不提示，手动开启", "开始播放时关闭分轨，在分轨面板拖动滑条才开启"),
-        Triple(io.xswl.mssforce.PkgList.MODE_AUTO, "旧版行为", "不做任何拦截；系统会认为分轨一直开着，可能每次自动开启"),
-    )
     GlassCard(bg, lens = false) {
         Column(Modifier.padding(top = 18.dp, bottom = 6.dp)) {
-            T("打开强开的应用时", Modifier.padding(horizontal = 20.dp), size = 15.sp, weight = FontWeight.SemiBold)
+            T(title, Modifier.padding(horizontal = 20.dp), size = 15.sp, weight = FontWeight.SemiBold)
+            if (note != null) {
+                Spacer(Modifier.height(4.dp))
+                T(note, Modifier.padding(horizontal = 20.dp), size = 12.sp, color = p.textDim, lineHeight = 17.sp)
+            }
             Spacer(Modifier.height(6.dp))
-            options.forEachIndexed { i, (key, title, desc) ->
+            options.forEachIndexed { i, (key, name, desc) ->
                 if (i > 0) Hairline()
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { Repo.setMode(key) }
+                        .clickable { onSelect(key) }
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        T(title, size = 15.sp, weight = FontWeight.Medium)
+                        T(name, size = 15.sp, weight = FontWeight.Medium)
                         Spacer(Modifier.height(2.dp))
                         T(desc, size = 12.sp, color = p.textDim, lineHeight = 17.sp)
                     }
                     Spacer(Modifier.width(12.dp))
-                    RadioDot(mode == key)
+                    RadioDot(selected == key)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ImplCard(bg: Backdrop) {
+    val impl by Repo.impl.collectAsState()
+    ChoiceCard(
+        bg,
+        title = "实现方式",
+        note = "切换后重启手机生效",
+        options = listOf(
+            Triple(io.xswl.mssforce.PkgList.IMPL_DONOR, "借用哔哩哔哩", "把强开的应用伪装成白名单里的哔哩哔哩，改动列表即时生效；所有强开应用共用一个分轨开关"),
+            Triple(io.xswl.mssforce.PkgList.IMPL_WHITELIST, "写入系统白名单（实验）", "读取多媒体名单时把应用加进 mss-whitelist，走系统原生逻辑，每个应用独立开关；改动列表后需重启"),
+        ),
+        selected = impl,
+        onSelect = { Repo.setImpl(it) },
+    )
+}
+
+@Composable
+private fun ModeCard(bg: Backdrop) {
+    val impl by Repo.impl.collectAsState()
+    if (impl == io.xswl.mssforce.PkgList.IMPL_WHITELIST) return
+    ModeCardContent(bg)
+}
+
+@Composable
+private fun ModeCardContent(bg: Backdrop) {
+    val mode by Repo.mode.collectAsState()
+    ChoiceCard(
+        bg,
+        title = "打开强开的应用时",
+        note = null,
+        options = listOf(
+            Triple(io.xswl.mssforce.PkgList.MODE_ASK, "每次询问", "开始播放时先关闭分轨，弹通知让你选是否开启"),
+            Triple(io.xswl.mssforce.PkgList.MODE_MANUAL, "不提示，手动开启", "开始播放时关闭分轨，在分轨面板拖动滑条才开启"),
+            Triple(io.xswl.mssforce.PkgList.MODE_AUTO, "旧版行为", "不做任何拦截；系统会认为分轨一直开着，可能每次自动开启"),
+        ),
+        selected = mode,
+        onSelect = { Repo.setMode(it) },
+    )
 }
 
 @Composable

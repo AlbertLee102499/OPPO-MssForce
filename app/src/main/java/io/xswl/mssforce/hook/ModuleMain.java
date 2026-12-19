@@ -54,6 +54,7 @@ public final class ModuleMain extends XposedModule {
             L.i("hook server pkg=system proc=" + processName);
             ServerHook.installSystemServer(param.getClassLoader());
             SessionWatcher.start();
+            WhitelistInject.install("system_server");
         } catch (Throwable t) {
             L.e("onSystemServerStarting", t);
         }
@@ -97,22 +98,25 @@ public final class ModuleMain extends XposedModule {
         try {
             if (CLIENT.equals(pkg)) {
                 L.i("hook client " + processName);
+                WhitelistInject.install(processName);
                 ClientHook.install(cl);
                 return;
             }
             if (EFFECT.equals(pkg)) {
                 L.i("hook effect " + processName);
+                WhitelistInject.install(processName);
                 EffectHook.install(cl);
                 return;
             }
             if (ServerHook.shouldHook(pkg, processName)) {
                 L.i("hook server pkg=" + pkg + " proc=" + processName);
+                WhitelistInject.install(processName);
                 ServerHook.install(pkg, processName, cl, param.getApplicationInfo());
                 return;
             }
             if (param.isFirstPackage() && !SYSTEM_TARGETS.contains(pkg)) {
                 // 用户勾进作用域的普通应用；是否真的生效看运行时的列表，方便随时增删
-                L.i("hook player " + pkg + " proc=" + processName + (Config.isForced(pkg) ? "" : " (not in list yet)"));
+                L.i("hook player " + pkg + " proc=" + processName + (ForceList.isForced(pkg) ? "" : " (inactive: not in list or whitelist impl)"));
                 PlayerHook.install(pkg);
             }
         } catch (Throwable t) {

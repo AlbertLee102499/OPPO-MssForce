@@ -119,7 +119,7 @@ final class ClientSession {
     private static void handle(Intent in) {
         String pkg = in.getStringExtra("pkg");
         int pid = in.getIntExtra("pid", -1);
-        if (pkg == null || !Config.isForced(pkg)) {
+        if (pkg == null || !ForceList.isForced(pkg)) {
             return;
         }
         if (PkgList.ACTION_SESSION.equals(in.getAction())) {

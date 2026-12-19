@@ -10,8 +10,12 @@ final class ForceList {
     private ForceList() {
     }
 
+    /**
+     * 借用哔哩哔哩方案里"这个包要不要伪装"。白名单方案下系统已经原生认这些应用，
+     * 所有伪装相关的 Hook 都通过这里变成空操作。
+     */
     static boolean isForced(String str) {
-        return Config.isForced(str);
+        return !Config.whitelistImpl() && Config.isForced(str);
     }
 
     static String rewritePkg(String str) {
@@ -22,7 +26,7 @@ final class ForceList {
         if (str == null) {
             return null;
         }
-        for (String str2 : Config.packages()) {
+        for (String str2 : packages()) {
             str = replaceToken(str, ":" + str2, ":tv.danmaku.bili");
             if (str.equals(str2)) {
                 str = DONOR;
@@ -69,6 +73,6 @@ final class ForceList {
     }
 
     static List<String> packages() {
-        return Config.packages();
+        return Config.whitelistImpl() ? java.util.Collections.<String>emptyList() : Config.packages();
     }
 }

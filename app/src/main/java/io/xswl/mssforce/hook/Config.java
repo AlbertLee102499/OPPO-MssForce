@@ -20,6 +20,7 @@ final class Config {
     private static volatile String cacheRaw;
     private static volatile boolean unavailable;
     private static volatile String mode = PkgList.MODE_ASK;
+    private static volatile String impl = PkgList.IMPL_DONOR;
     private static SharedPreferences prefs;
     private static SharedPreferences.OnSharedPreferenceChangeListener listener;
 
@@ -71,7 +72,7 @@ final class Config {
                 } else {
                     prefs = m.getRemotePreferences(PkgList.GROUP);
                     listener = (p, key) -> {
-                        if (key == null || PkgList.KEY.equals(key) || PkgList.KEY_MODE.equals(key)) {
+                        if (key == null || PkgList.KEY.equals(key) || PkgList.KEY_MODE.equals(key) || PkgList.KEY_IMPL.equals(key)) {
                             reload();
                         }
                     };
@@ -91,9 +92,28 @@ final class Config {
         return mode;
     }
 
+    /** donor / whitelist，见 PkgList。 */
+    static String impl() {
+        packages();
+        return impl;
+    }
+
+    static boolean whitelistImpl() {
+        return PkgList.IMPL_WHITELIST.equals(impl());
+    }
+
     private static synchronized void reload() {
         String raw = null;
         if (prefs != null) {
+            try {
+                String i = PkgList.normalizeImpl(prefs.getString(PkgList.KEY_IMPL, PkgList.IMPL_DONOR));
+                if (!i.equals(impl)) {
+                    impl = i;
+                    L.i("impl -> " + i);
+                }
+            } catch (Throwable t) {
+                L.e("read impl", t);
+            }
             try {
                 String m = PkgList.normalizeMode(prefs.getString(PkgList.KEY_MODE, PkgList.MODE_ASK));
                 if (!m.equals(mode)) {

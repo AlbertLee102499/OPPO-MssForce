@@ -54,6 +54,9 @@ object Repo : XposedServiceHelper.OnServiceListener {
     private val _mode = MutableStateFlow(PkgList.MODE_ASK)
     val mode: StateFlow<String> = _mode
 
+    private val _impl = MutableStateFlow(PkgList.IMPL_DONOR)
+    val impl: StateFlow<String> = _impl
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages
 
@@ -62,6 +65,7 @@ object Repo : XposedServiceHelper.OnServiceListener {
         migrateLegacy()
         _packages.value = PkgList.parse(local().getString(PkgList.KEY, null))
         _mode.value = PkgList.normalizeMode(local().getString(PkgList.KEY_MODE, null))
+        _impl.value = PkgList.normalizeImpl(local().getString(PkgList.KEY_IMPL, null))
         XposedServiceHelper.registerListener(this)
     }
 
@@ -103,6 +107,13 @@ object Repo : XposedServiceHelper.OnServiceListener {
                     local().edit().putString(PkgList.KEY_MODE, m).apply()
                 } else {
                     remote.edit().putString(PkgList.KEY_MODE, _mode.value).apply()
+                }
+                if (remote.contains(PkgList.KEY_IMPL)) {
+                    val v = PkgList.normalizeImpl(remote.getString(PkgList.KEY_IMPL, null))
+                    _impl.value = v
+                    local().edit().putString(PkgList.KEY_IMPL, v).apply()
+                } else {
+                    remote.edit().putString(PkgList.KEY_IMPL, _impl.value).apply()
                 }
                 refreshScopeNow()
             } catch (t: Throwable) {
@@ -176,9 +187,32 @@ object Repo : XposedServiceHelper.OnServiceListener {
             say("未连接 LSPosed，列表只存在本地，启用模块后会自动同步")
             return
         }
+        if (_impl.value == PkgList.IMPL_WHITELIST) {
+            say("白名单方式：修改列表后重启手机生效")
+        }
         io.launch {
             try {
                 s.getRemotePreferences(PkgList.GROUP).edit().putString(PkgList.KEY, raw).apply()
+            } catch (t: Throwable) {
+                say("同步到 LSPosed 失败：${t.message}")
+            }
+        }
+    }
+
+    fun setImpl(m: String) {
+        val v = PkgList.normalizeImpl(m)
+        if (v == _impl.value) return
+        _impl.value = v
+        local().edit().putString(PkgList.KEY_IMPL, v).apply()
+        val s = service
+        if (s == null) {
+            say("未连接 LSPosed，设置只存在本地，启用模块后会自动同步")
+            return
+        }
+        io.launch {
+            try {
+                s.getRemotePreferences(PkgList.GROUP).edit().putString(PkgList.KEY_IMPL, v).apply()
+                say("已切换实现方式，重启手机后生效")
             } catch (t: Throwable) {
                 say("同步到 LSPosed 失败：${t.message}")
             }
